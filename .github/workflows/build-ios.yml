@@ -62,16 +62,27 @@ jobs:
           rustup toolchain install
           rustup target add aarch64-apple-ios
 
-      # macOS ships shasum, not sha256sum; the core's CA script needs the latter.
-      - name: Provide sha256sum
+      # The core embeds a CA bundle the upstream script pins by hash; macOS has no
+      # sha256sum, so the fetch is done here with the tools macOS does ship.
+      - name: Put the CA bundle where the core embeds it
         run: |
-          printf '#!/bin/bash\nexec shasum -a 256 "$@"\n' | sudo tee /usr/local/bin/sha256sum >/dev/null
-          sudo chmod +x /usr/local/bin/sha256sum
-          echo test > /tmp/sha-probe
-          sha256sum /tmp/sha-probe
-
-      - name: Fetch the CA bundle
-        run: bash concord/tool/fetch_ca_bundle.sh
+          set -x
+          want=a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+          dest=concord/assets/ca-certificates.crt
+          mkdir -p concord/assets
+          fetched=0
+          for url in "https://curl.se/ca/cacert-2026-09-25.pem" "https://curl.se/ca/cacert.pem"; do
+            if curl -fsSL --retry 5 --retry-delay 3 -m 120 -o /tmp/cacert.pem "$url"; then
+              got=$(shasum -a 256 /tmp/cacert.pem | awk '{print $1}')
+              echo "$url -> $got"
+              if [ "$got" = "$want" ]; then fetched=1; break; fi
+            else
+              echo "$url did not download"
+            fi
+          done
+          if [ "$fetched" != 1 ]; then echo "no CA bundle matched the pin"; exit 1; fi
+          cp /tmp/cacert.pem "$dest"
+          ls -l "$dest"
 
       - name: Get the Dart dependencies
         run: |
