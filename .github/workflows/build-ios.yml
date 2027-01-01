@@ -16,6 +16,7 @@ env:
   FLUTTER_VERSION: '3.50.3'
   UPSTREAM: concord-net/FlClash
   UPSTREAM_REF: main
+  CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
 
 jobs:
   ios:
@@ -42,6 +43,19 @@ jobs:
           git log -1 --oneline
           ls -1
           date -u +%Y-%m-%dT%H:%M:%SZ
+
+      # Cargo clones EasyTier over https; an anonymous clone from a runner IP
+      # gets 403s, so the token goes in front of it.
+      - name: Let cargo reach the git dependencies
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          printf 'https://x-access-token:%s@github.com\n' "$GH_TOKEN" > ~/.git-credentials
+          git config --global credential.helper 'store --file ~/.git-credentials'
+          cargo --version
+          git ls-remote https://github.com/EasyTier/EasyTier HEAD | head -1
 
       - name: Setup Xcode
         run: |
