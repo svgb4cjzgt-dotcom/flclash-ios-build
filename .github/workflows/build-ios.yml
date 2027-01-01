@@ -21,7 +21,7 @@ jobs:
   ios:
     name: iOS ipa (unsigned)
     runs-on: macos-latest
-    timeout-minutes: 150
+    timeout-minutes: 180
     steps:
       - name: Point the submodules at https
         run: |
@@ -61,6 +61,14 @@ jobs:
         run: |
           rustup toolchain install
           rustup target add aarch64-apple-ios
+
+      # macOS ships shasum, not sha256sum; the core's CA script needs the latter.
+      - name: Provide sha256sum
+        run: |
+          printf '#!/bin/bash\nexec shasum -a 256 "$@"\n' | sudo tee /usr/local/bin/sha256sum >/dev/null
+          sudo chmod +x /usr/local/bin/sha256sum
+          echo test > /tmp/sha-probe
+          sha256sum /tmp/sha-probe
 
       - name: Fetch the CA bundle
         run: bash concord/tool/fetch_ca_bundle.sh
