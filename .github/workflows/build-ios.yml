@@ -57,16 +57,17 @@ jobs:
           cache: true
 
       - name: Add the iPhone Rust target
-        working-directory: concord
         run: |
-          rustup toolchain install
-          rustup target add aarch64-apple-ios
+          for ws in concord services/tunnel plugins/bridge/rust; do
+            echo "== $ws"
+            ( cd "$ws" && rustup toolchain install && rustup target add aarch64-apple-ios && rustup target list --installed | grep aarch64-apple-ios ) || echo "skipped $ws"
+          done
 
       # The core embeds a CA bundle the upstream script pins by hash; macOS has no
       # sha256sum, so the fetch is done here with the tools macOS does ship.
       - name: Put the CA bundle where the core embeds it
         run: |
-          set -x
+          set -euo pipefail
           want=a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
           dest=concord/assets/ca-certificates.crt
           mkdir -p concord/assets
@@ -90,10 +91,22 @@ jobs:
           flutter pub get
 
       - name: Build the ipa
-        run: dart tool/package.dart ios --env stable -v
+        run: |
+          set -euo pipefail
+          dart tool/package.dart ios --env stable -v 2>&1 | tee build.log
 
       - name: List the output
         run: ls -lh dist
+
+      - name: Publish the log when the build breaks
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-logs
+          name: iOS build log
+          body: Log of the last failed iOS build.
+          files: build.log
+          prerelease: true
 
       - name: Release the ipa
         if: success()
