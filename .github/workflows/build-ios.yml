@@ -15,7 +15,7 @@ permissions:
 env:
   FLUTTER_VERSION: '3.50.3'
   UPSTREAM: concord-net/FlClash
-  UPSTREAM_REF: v0.9.7
+  UPSTREAM_REF: main
 
 jobs:
   ios:
@@ -41,8 +41,7 @@ jobs:
         run: |
           git log -1 --oneline
           ls -1
-          ls -1 concord | head -30
-          ls -1 plugins
+          date -u +%Y-%m-%dT%H:%M:%SZ
 
       - name: Setup Xcode
         run: |
@@ -58,9 +57,12 @@ jobs:
 
       - name: Add the iPhone Rust target
         run: |
+          set -euo pipefail
           for ws in concord services/tunnel plugins/bridge/rust; do
-            echo "== $ws"
-            ( cd "$ws" && rustup toolchain install && rustup target add aarch64-apple-ios && rustup target list --installed | grep aarch64-apple-ios ) || echo "skipped $ws"
+            if [ -d "$ws" ]; then
+              echo "== $ws"
+              ( cd "$ws" && rustup toolchain install && rustup target add aarch64-apple-ios && rustup target list --installed | grep aarch64-apple-ios )
+            fi
           done
 
       # The core embeds a CA bundle the upstream script pins by hash; macOS has no
@@ -112,8 +114,8 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-${{ env.UPSTREAM_REF }}
-          name: FlClash ${{ env.UPSTREAM_REF }} iOS (unsigned)
+          tag_name: ios-ipa
+          name: FlClash iOS (unsigned)
           files: dist/*.ipa
           body: |
             Unsigned ipa built from ${{ env.UPSTREAM }} at ${{ env.UPSTREAM_REF }}.
